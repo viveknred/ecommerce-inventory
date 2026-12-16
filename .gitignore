@@ -80,3 +80,6 @@ uploads/
 # Phase 4: the >2MB Postman upload fixture is generated, not committed
 # (run postman/sample-files/generate-samples.py)
 postman/sample-files/oversized-image.png
+
+# Local coding-agent settings
+.claude/

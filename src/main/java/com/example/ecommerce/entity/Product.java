@@ -40,6 +40,9 @@ public class Product {
     @Column(nullable = false)
     private String category;
 
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
     @NotNull
     @DecimalMin(value = "0.0", inclusive = true)
     @Column(nullable = false, precision = 19, scale = 2)
@@ -104,6 +107,10 @@ public class Product {
         return category;
     }
 
+    public String getDescription() {
+        return description;
+    }
+
     public BigDecimal getPrice() {
         return price;
     }
@@ -138,6 +145,10 @@ public class Product {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public void setPrice(BigDecimal price) {

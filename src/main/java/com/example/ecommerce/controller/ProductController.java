@@ -60,7 +60,6 @@ public class ProductController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR', 'ADMIN')")
     @Operation(summary = "List products with optional filters")
     public Page<ProductResponse> getProducts(
 
@@ -106,7 +105,6 @@ public class ProductController {
     }
 
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR', 'ADMIN')")
     @Operation(summary = "Search products with optional filters")
     public Page<ProductResponse> search(
 
@@ -152,7 +150,6 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR', 'ADMIN')")
     @Operation(summary = "Get one product")
     public ProductResponse getById(
             @PathVariable("id") Long id) {

@@ -65,7 +65,6 @@ public class ReviewController {
      * count and the per-star breakdown.
      */
     @GetMapping
-    @PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR', 'ADMIN')")
     @Operation(
             summary = "List product reviews with aggregate metrics",
             description = "Paginated. Returns averageRating, totalReviews and "

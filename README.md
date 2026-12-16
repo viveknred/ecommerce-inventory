@@ -1437,4 +1437,134 @@ Swagger:
 http://localhost:8080/swagger-ui/index.html
 ```
 
+## Frontend Assignment - Phase 1 (Angular)
 
+The Angular client is maintained in `frontend/` and connects to the Spring Boot API. This implementation covers the Phase 1 application shell, Customer/Vendor registration, JWT authentication, route guards, product catalogue, filters, sorting, pagination, product details, and customer reviews.
+
+### Technology
+
+- Angular 22 with TypeScript and standalone components
+- Bootstrap 5 for the responsive UI
+- Angular Router with `AuthGuard` and `RoleGuard`
+- Angular `HttpClient` and a functional JWT HTTP interceptor
+- RxJS Observables and `BehaviorSubject` for authentication state
+- Reactive Forms for registration and login
+
+### Prerequisites
+
+- Node.js version supported by the installed Angular 22 CLI (the project was developed with Node.js 22.22.3)
+- npm
+- Java 21
+- MySQL 8.0 or later
+- Apache Kafka 4.x for the backend services that use Kafka
+- Git
+
+Complete the backend and database setup described earlier in this README. Configure local backend settings in `src/main/resources/application.properties`. Do not commit that file.
+
+### Configure and run the frontend
+
+The Angular project already exists in this repository. Do not run `ng new` when setting up an existing checkout.
+
+From the repository root:
+
+```powershell
+cd frontend
+npm ci
+npm start
+```
+
+Open `http://localhost:4200`. The API base URLs are defined in `frontend/src/environments/environment.ts`:
+
+```typescript
+export const environment = {
+  production: false,
+  apiUrl: 'http://localhost:8080/api/v1',
+  serverUrl: 'http://localhost:8080'
+};
+```
+
+For a production build:
+
+```powershell
+npm run build
+```
+
+The production build has completed successfully in the development environment. The latest reported build produced a 567.15 kB initial bundle against the configured 500 kB warning budget; this is a warning, not a build error. The earlier Bootstrap Sass `@import` deprecation warning was removed by loading Bootstrap's compiled CSS.
+
+### Phase 1 feature map
+
+| Area | Phase 1 implementation |
+|---|---|
+| Application shell | Responsive persistent navbar and layout wrapper |
+| Logged-out navigation | Catalog, Login, and Register links |
+| Logged-in navigation | Catalog, email, role badge, My Orders placeholder, Logout |
+| Admin navigation | Admin Dashboard shown only to `ROLE_ADMIN` |
+| Registration | Reactive Customer/Vendor registration form with validation and duplicate-email feedback |
+| Login | Reactive login form, JWT persistence, user details in localStorage, success/error feedback |
+| HTTP security | Bearer token injection and 401 cleanup/redirect |
+| Route protection | Authentication and role guards |
+| Catalogue | Product cards, image fallback, category and stock badges, vendor, rating, and formatted price |
+| Filtering | Category, minimum price, maximum price, and in-stock filters |
+| Sorting | Product sorting, including price ascending/descending |
+| Pagination | Spring `Page` response metadata, page navigation, and page-size selection |
+| Product details | Product description, vendor, price, exact stock count, and ratings |
+| Reviews | Paginated customer reviews, ratings, comments, and review-image rendering where review media exists |
+| My Orders | Phase 2 placeholder protected by `AuthGuard` |
+| Admin Dashboard | Phase 1 placeholder protected by `AuthGuard` and `RoleGuard` |
+
+### Backend integration notes
+
+- CORS is configured for `http://localhost:4200`, including the required `Authorization` and `Content-Type` headers and the required HTTP methods.
+- The product catalogue and product-review read endpoints are available to support catalogue browsing.
+- Registration supports `CUSTOMER` and `VENDOR`; public registration cannot create an `ADMIN` account.
+- Vendor registration requires a business name and creates/links the vendor record.
+- Flyway migration `V5__add_product_description_and_assign_legacy_vendor.sql` adds product description support and assigns legacy products without vendor attribution to a default catalogue vendor. Previously applied migrations V1-V4 must not be edited.
+
+### Phase 1 end-to-end test checklist
+
+The following scenarios were manually exercised against the local Spring Boot backend and Angular frontend. Marked items reflect the test results reported during development.
+
+- [x] **UC-01 — User Registration & Form Validation:** empty/invalid form validation, successful Customer registration, duplicate-email error.
+- [x] **UC-02 — User Login, JWT Persistence & Page Reload:** invalid credentials feedback, valid login, token/user persistence, and refresh persistence.
+- [x] **UC-03 — Role-Based UI Visibility & Route Guard Protection:** unauthenticated redirect, Customer navigation visibility, and Admin Dashboard visibility for `ROLE_ADMIN`.
+- [x] **UC-04 — HTTP Interceptor Header Injection & Token Expiry:** Bearer header verified; invalid token produced HTTP 401; both localStorage entries were cleared and the app redirected to `/login`.
+- [x] **UC-05 — Product Catalog Initial Load:** catalogue API, product cards, product metadata, category/stock badges, and no-image fallback verified.
+- [ ] **UC-05 media follow-up:** verify an actual uploaded product image loads from the Phase 4 media endpoint after at least one product image is uploaded. Current catalogue records used the no-image fallback because no product images had been uploaded during testing.
+- [x] **UC-06 — Dynamic Multi-Criteria Filtering & Sorting:** category, minimum/maximum price, in-stock filter, descending price sorting, and Reset Filters.
+- [x] **UC-07 — Catalog Pagination Navigation:** zero-based page requests, next/previous navigation, page indicators, and page size.
+- [x] **UC-08 — Product Details & Customer Reviews:** product details, vendor information, stock, review display, and invalid-product 404 state.
+
+### Git and GitHub submission
+
+Before committing, inspect the working tree and review the exact files that will be submitted:
+
+```powershell
+git status --short
+git diff --check
+git diff --stat
+git diff -- README.md
+```
+
+Stage only the intended source, configuration, migration, and documentation files. Do not stage local configuration, credentials, generated output, IDE state, or local media. Review the staged content before committing:
+
+```powershell
+git diff --cached --check
+git diff --cached --stat
+git diff --cached --name-only
+```
+
+Use a Conventional Commit message, for example:
+
+```powershell
+git commit -m "feat: complete angular phase 1 frontend integration"
+git push origin main
+```
+
+After pushing, verify the branch and working tree:
+
+```powershell
+git status --short --branch
+git log -1 --oneline
+```
+
+The repository's existing Postman collection remains available for backend API regression testing. Do not commit `src/main/resources/application.properties`, `.env` files, local database/JWT credentials, `uploads/`, `node_modules/`, Angular build output, Gradle build output, `.angular/` cache, or local IDE/agent settings.

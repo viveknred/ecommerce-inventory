@@ -1,0 +1,106 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f7f8fc;
+  color: #182230;
+  --ink: #172554;
+  --muted: #64748b;
+  --line: #e6eaf0;
+  --surface: #ffffff;
+  --accent: #3157d5;
+}
+
+html, body {
+  min-height: 100%;
+  margin: 0;
+  background: #f7f8fc;
+}
+
+body {
+  color: #182230;
+  font-size: 15px;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+a {
+  text-decoration: none;
+}
+
+.page-heading {
+  color: var(--ink);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.035);
+}
+
+.form-label {
+  color: #344054;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.form-control, .form-select {
+  min-height: 44px;
+  border-color: #d8dee8;
+  border-radius: 10px;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: #6d87e9;
+  box-shadow: 0 0 0 0.2rem rgba(49, 87, 213, 0.12);
+}
+
+.btn-primary {
+  --bs-btn-bg: #3157d5;
+  --bs-btn-border-color: #3157d5;
+  --bs-btn-hover-bg: #2648bb;
+  --bs-btn-hover-border-color: #2648bb;
+  --bs-btn-active-bg: #203fa7;
+  --bs-btn-active-border-color: #203fa7;
+  border-radius: 10px;
+  font-weight: 650;
+}
+
+.btn-outline-secondary, .btn-light {
+  border-radius: 10px;
+}
+
+.badge-soft {
+  background: #edf2ff;
+  color: #3157b7;
+}
+
+.star-rating {
+  color: #e39a16;
+  letter-spacing: 1px;
+}
+
+.empty-state {
+  border: 1px dashed #cbd5e1;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.error-text {
+  color: #c0392b;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 767px) {
+  .page-heading {
+    font-size: 1.75rem;
+  }
+}

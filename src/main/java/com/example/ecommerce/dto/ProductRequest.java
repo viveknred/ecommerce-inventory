@@ -15,6 +15,8 @@ public class ProductRequest {
     @NotBlank
     private String category;
 
+    private String description;
+
     @NotNull
     @DecimalMin(value = "0.0", inclusive = true)
     private BigDecimal price;
@@ -50,8 +52,16 @@ public class ProductRequest {
         return category;
     }
 
+    public String getDescription() {
+        return description;
+    }
+
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public BigDecimal getPrice() {

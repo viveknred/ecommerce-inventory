@@ -71,6 +71,7 @@ public class ProductService {
 
         product.setName(request.getName());
         product.setCategory(request.getCategory());
+        product.setDescription(normalise(request.getDescription()));
         product.setPrice(request.getPrice());
         product.setStock(request.getStock());
         product.setVendor(vendor);
@@ -236,6 +237,10 @@ public class ProductService {
         product.setCategory(
                 request.getCategory()
         );
+
+        if (request.getDescription() != null) {
+            product.setDescription(normalise(request.getDescription()));
+        }
 
         product.setPrice(
                 request.getPrice()

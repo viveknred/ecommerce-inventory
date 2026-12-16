@@ -9,6 +9,7 @@ public class ProductResponse {
     private Long id;
     private String name;
     private String category;
+    private String description;
     private BigDecimal price;
     private Integer stock;
 
@@ -28,6 +29,7 @@ public class ProductResponse {
             Long id,
             String name,
             String category,
+            String description,
             BigDecimal price,
             Integer stock,
             Long vendorId,
@@ -39,6 +41,7 @@ public class ProductResponse {
         this.id = id;
         this.name = name;
         this.category = category;
+        this.description = description;
         this.price = price;
         this.stock = stock;
         this.vendorId = vendorId;
@@ -46,6 +49,21 @@ public class ProductResponse {
         this.imageUrl = imageUrl;
         this.ratingAverage = ratingAverage;
         this.reviewCount = reviewCount;
+    }
+
+    public ProductResponse(
+            Long id,
+            String name,
+            String category,
+            BigDecimal price,
+            Integer stock,
+            Long vendorId,
+            String vendorName,
+            String imageUrl,
+            Double ratingAverage,
+            Integer reviewCount) {
+
+        this(id, name, category, null, price, stock, vendorId, vendorName, imageUrl, ratingAverage, reviewCount);
     }
 
     /**
@@ -58,6 +76,7 @@ public class ProductResponse {
                 product.getId(),
                 product.getName(),
                 product.getCategory(),
+                product.getDescription(),
                 product.getPrice(),
                 product.getStock(),
                 product.getVendor() != null ? product.getVendor().getId() : null,
@@ -78,6 +97,10 @@ public class ProductResponse {
 
     public String getCategory() {
         return category;
+    }
+
+    public String getDescription() {
+        return description;
     }
 
     public BigDecimal getPrice() {
