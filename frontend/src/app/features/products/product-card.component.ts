@@ -13,14 +13,14 @@ import { ProductService } from '../../core/services/product.service';
       <a class="catalog-product-image" [routerLink]="['/products', product.id]" [attr.aria-label]="'View ' + product.name">
         <img [src]="imageFailed ? '/no-image.svg' : products.resolveMediaUrl(product.imageUrl)" [alt]="product.name" (error)="imageFailed = true">
         @if (product.stock <= 0) {
-          <span class="catalog-image-stock-overlay">Out of stock</span>
+          <span class="catalog-image-stock-overlay">Out of Stock</span>
         }
       </a>
       <div class="catalog-product-content">
         <div class="catalog-product-badges">
           <span class="catalog-category-badge">{{ product.category || 'Uncategorized' }}</span>
           <span class="catalog-stock-badge" [class.catalog-stock-badge-out]="product.stock <= 0">
-            {{ product.stock > 0 ? 'In stock' : 'Out of stock' }}
+            {{ product.stock > 0 ? 'In stock' : 'Out of Stock' }}
           </span>
         </div>
         <a class="catalog-product-title" [routerLink]="['/products', product.id]">{{ product.name }}</a>

@@ -3,7 +3,10 @@ import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Product } from '../../core/models/product.model';
 import { ProductReviewsPage } from '../../core/models/review.model';
+import { AuthService } from '../../core/services/auth.service';
 import { ProductService } from '../../core/services/product.service';
+import { ToastService } from '../../core/services/toast.service';
+import { readHttpError } from '../../core/utils/http-error';
 
 @Component({
   selector: 'app-product-detail',
@@ -41,8 +44,17 @@ import { ProductService } from '../../core/services/product.service';
             <div class="detail-price">{{ product.price | currency:'INR':'symbol':'1.0-2' }}</div>
             <div class="stock-pill" [class.stock-empty]="product.stock <= 0">
               <span class="stock-dot"></span>
-              {{ product.stock > 0 ? 'In stock · ' + product.stock + ' available' : 'Out of stock' }}
+              {{ product.stock > 0 ? 'In stock · ' + product.stock + ' available' : 'Out of Stock' }}
             </div>
+            @if (product.stock > 0 && auth.hasRole('CUSTOMER')) {
+              <div class="d-flex align-items-end gap-2 mt-3">
+                <div>
+                  <label class="form-label" for="order-quantity">Quantity</label>
+                  <input #quantity id="order-quantity" type="number" class="form-control order-quantity" value="1" min="1" [max]="product.stock">
+                </div>
+                <button type="button" class="btn btn-primary order-button" [disabled]="ordering" (click)="placeOrder(quantity.valueAsNumber)">{{ ordering ? 'Placing order...' : 'Place order' }}</button>
+              </div>
+            }
             <div class="detail-divider"></div>
             <h2 class="h6 fw-bold">Product description</h2>
             <p class="muted description-text">{{ product.description || 'No description has been added for this product yet.' }}</p>
@@ -137,6 +149,8 @@ import { ProductService } from '../../core/services/product.service';
     .stock-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 13px; padding: 7px 11px; border-radius: 999px; background: #ecfdf3; color: #15803d; font-size: 12px; font-weight: 700; }
     .stock-pill.stock-empty { background: #fef3f2; color: #b42318; }
     .stock-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .order-quantity { width: 96px; }
+    .order-button { min-height: 44px; }
     .detail-divider { height: 1px; margin: 24px 0; background: #e6eaf0; }
     .description-text { line-height: 1.75; white-space: pre-line; }
     .vendor-box { display: flex; align-items: center; gap: 12px; margin-top: 24px; padding: 14px; border: 1px solid #e6eaf0; border-radius: 12px; }
@@ -165,6 +179,7 @@ export class ProductDetailComponent implements OnInit {
   reviewsLoading = false;
   notFound = false;
   imageFailed = false;
+  ordering = false;
   errorMessage = '';
   reviewPage = 0;
   private productId = 0;
@@ -173,6 +188,8 @@ export class ProductDetailComponent implements OnInit {
   constructor(
     private readonly route: ActivatedRoute,
     readonly products: ProductService,
+    readonly auth: AuthService,
+    private readonly toast: ToastService,
     private readonly changeDetector: ChangeDetectorRef
   ) {}
 
@@ -206,6 +223,36 @@ export class ProductDetailComponent implements OnInit {
       error: () => {
         this.reviews = null;
         this.reviewsLoading = false;
+        this.changeDetector.detectChanges();
+      }
+    });
+  }
+
+  placeOrder(quantity: number): void {
+    const product = this.product;
+    const userId = this.auth.getCurrentUser()?.id;
+    if (!product || this.ordering) {
+      return;
+    }
+    if (!userId) {
+      this.toast.show('Please sign in again to place an order.', 'error');
+      return;
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > product.stock) {
+      this.toast.show(`Choose a quantity between 1 and ${product.stock}.`, 'error');
+      return;
+    }
+
+    this.ordering = true;
+    this.products.placeOrder(userId, product.id, quantity).subscribe({
+      next: (order) => {
+        this.ordering = false;
+        this.toast.show(`Order #${order.id} placed.`);
+        this.loadProduct();
+      },
+      error: (error: unknown) => {
+        this.ordering = false;
+        this.toast.show(readHttpError(error, 'Your order could not be placed.'), 'error');
         this.changeDetector.detectChanges();
       }
     });

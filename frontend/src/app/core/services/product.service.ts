@@ -46,6 +46,13 @@ export class ProductService {
     return this.http.get<ProductReviewsPage>(`${environment.apiUrl}/products/${id}/reviews`, { params });
   }
 
+  placeOrder(userId: number, productId: number, quantity: number): Observable<{ id: number }> {
+    return this.http.post<{ id: number }>(`${environment.apiUrl}/orders`, {
+      userId,
+      items: [{ productId, quantity }]
+    });
+  }
+
   resolveMediaUrl(path: string | null | undefined): string {
     if (!path) {
       return '/no-image.svg';

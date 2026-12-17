@@ -73,7 +73,7 @@ export class LoginComponent implements OnInit {
   loading = false;
   errorMessage = '';
   notice = '';
-  private returnUrl = '/products';
+  private returnUrl = '';
 
   constructor(
     private readonly auth: AuthService,
@@ -124,7 +124,9 @@ export class LoginComponent implements OnInit {
         this.loading = false;
         this.changeDetector.detectChanges();
         this.toast.show('Signed in successfully.');
-        void this.router.navigateByUrl(this.returnUrl);
+        void this.router.navigateByUrl(
+          this.returnUrl || (this.auth.hasRole('VENDOR') ? '/vendor/dashboard' : '/products')
+        );
       }
     });
   }

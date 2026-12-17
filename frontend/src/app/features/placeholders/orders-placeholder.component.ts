@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
   template: `
     <section class="surface-card placeholder-card text-center">
       <div class="placeholder-icon">▤</div>
-      <span class="eyebrow">COMING IN PHASE 2</span>
+      <span class="eyebrow">COMING SOON</span>
       <h1 class="page-heading h3 mt-2">My Orders</h1>
       <p class="muted mx-auto">Order history and fulfilment tracking will be added in the next frontend phase.</p>
       <a routerLink="/products" class="btn btn-primary mt-2">Continue shopping</a>

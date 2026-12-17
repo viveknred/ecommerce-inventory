@@ -10,6 +10,7 @@ export interface Product {
   imageUrl: string | null;
   ratingAverage: number;
   reviewCount: number;
+  isActive: boolean;
 }
 
 export interface SpringPage<T> {

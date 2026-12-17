@@ -54,6 +54,7 @@ export class AuthService {
 
   private saveSession(response: AuthResponse): void {
     const user: AuthUser = {
+      id: response.userId,
       email: response.email,
       role: this.normaliseRole(response.role)
     };
@@ -72,11 +73,12 @@ export class AuthService {
     }
 
     try {
-      const parsed = JSON.parse(storedUser) as { email?: string; role?: string };
+      const parsed = JSON.parse(storedUser) as { id?: number; email?: string; role?: string };
       if (!parsed.email || !parsed.role) {
         return null;
       }
       return {
+        id: parsed.id,
         email: parsed.email,
         role: this.normaliseRole(parsed.role)
       };

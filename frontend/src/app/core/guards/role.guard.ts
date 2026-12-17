@@ -1,6 +1,7 @@
 import { CanActivateFn, Router } from '@angular/router';
 import { inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
+import { ToastService } from '../services/toast.service';
 import { UserRole } from '../models/auth.model';
 
 export const roleGuard: CanActivateFn = (route) => {
@@ -13,5 +14,6 @@ export const roleGuard: CanActivateFn = (route) => {
     return true;
   }
 
+  inject(ToastService).show('Your account does not have access to that page.', 'error');
   return router.createUrlTree(['/products']);
 };

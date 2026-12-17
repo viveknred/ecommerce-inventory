@@ -25,6 +25,9 @@ import { ToastService } from '../core/services/toast.service';
             <a class="nav-link" routerLink="/products" routerLinkActive="active" (click)="menuOpen = false">Catalog</a>
             @if (auth.currentUser$ | async; as user) {
               <a class="nav-link" routerLink="/my-orders" routerLinkActive="active" (click)="menuOpen = false">My Orders</a>
+              @if (user.role === 'VENDOR') {
+                <a class="nav-link" routerLink="/vendor/dashboard" (click)="menuOpen = false">Vendor Portal</a>
+              }
               @if (user.role === 'ADMIN') {
                 <a class="nav-link" routerLink="/admin" routerLinkActive="active" (click)="menuOpen = false">Admin Dashboard</a>
               }
