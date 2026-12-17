@@ -11,6 +11,8 @@ This project implements the requirements of four assignment phases, each built o
 | 3 | Kafka Event Messaging, Scheduling & Observability | Post-commit events, scheduled jobs, Actuator and Micrometer |
 | 4 | Multi-Vendor Marketplace, Reviews & File Upload | Flyway migrations, vendors, rating engine, multipart upload |
 
+The Angular client in `frontend/` covers two further assignments: [Phase 1](#frontend-assignment---phase-1-angular) (storefront) and [Phase 2](#frontend-assignment---phase-2-vendor-portal) (vendor portal).
+
 ## Technologies Used
 
 - Java 21
@@ -935,7 +937,7 @@ Postman resolves these relative paths against its working directory, so set that
 
 ## Phase 3 - Kafka Event Messaging, Background Scheduling & Observability
 
-Phase 3 extends the existing Phase 1 and Phase 2 application with asynchronous event processing, scheduled background jobs, and production observability. The Docker / Docker Compose module is intentionally not implemented.
+Phase 3 extends the existing Phase 1 and Phase 2 application with asynchronous event processing, scheduled background jobs, and production observability.
 
 ### Kafka Configuration
 
@@ -982,9 +984,7 @@ When `POST /api/v1/orders` completes successfully:
 2. An `OrderCreatedEvent` is created containing the order ID, user email, and line items.
 3. The Spring transaction event is published to Kafka only after the database transaction commits.
 4. The Kafka listener receives the message asynchronously.
-5. The listener logs processing start.
-6. The listener waits 2 seconds to simulate receipt/notification processing.
-7. The listener logs processing completion.
+5. The listener queues one email per vendor in the order (see [Email (MailHog)](#email-mailhog)).
 
 Kafka processing therefore runs outside the main HTTP request/response work.
 
@@ -1073,7 +1073,7 @@ The Postman collection includes:
 
 ### Docker
 
-Docker / Docker Compose is intentionally not implemented.
+`docker-compose.yml` runs Elasticsearch and MailHog. The application, MySQL and Kafka run locally.
 
 ## Phase 4 - Multi-Vendor Marketplace, Reviews & File Upload
 
@@ -1568,3 +1568,92 @@ git log -1 --oneline
 ```
 
 The repository's existing Postman collection remains available for backend API regression testing. Do not commit `src/main/resources/application.properties`, `.env` files, local database/JWT credentials, `uploads/`, `node_modules/`, Angular build output, Gradle build output, `.angular/` cache, or local IDE/agent settings.
+
+## Frontend Assignment - Phase 2 (Vendor Portal)
+
+A vendor portal at `/vendor/*`, separate from the storefront, plus the backend work behind it: CSV import, per-vendor fulfilment, asynchronous emails and signed webhooks.
+
+### Set up
+
+1. Start MailHog and Elasticsearch: `docker compose up -d`
+2. Start Kafka on `localhost:9092` (see [Kafka Configuration](#kafka-configuration)).
+3. Copy the `spring.mail.*`, `app.mail.*` and `app.webhook.*` keys from `application-example.properties` into your local `application.properties`.
+4. Start the backend (`gradlew.bat bootRun`). Flyway applies `V6__vendor_portal.sql`.
+5. Start the frontend: `cd frontend`, `npm ci`, `npm start`, then sign in with a vendor account.
+
+### Email (MailHog)
+
+MailHog accepts every email and delivers none. SMTP listens on `localhost:1025`; read the inbox at <http://localhost:8025>. For Mailtrap, change `spring.mail.host` and `spring.mail.port` and add `spring.mail.username`, `spring.mail.password` and `spring.mail.properties.mail.smtp.auth=true`.
+
+```text
+order commits -> order-created             -> one email per vendor  -> email-notifications -> SMTP
+item commits  -> order-item-status-changed -> one email to customer -> email-notifications -> SMTP
+                                                                        after 3 failed tries -> email-notifications.DLT
+```
+
+Vendors are emailed at their support email. Messages are published only after the database commit and off the request thread, so an SMTP or Kafka outage cannot delay or roll back an order.
+
+### CSV format
+
+```csv
+name,description,category,price,stockQuantity
+Desk Lamp,"Adjustable LED lamp, warm light",Home,1499.00,25
+Wireless Mouse,Silent click 2.4 GHz mouse,Accessories,799.50,40
+```
+
+- UTF-8 with a `.csv` extension. All five headers are required, in any order. Quote values that contain commas.
+- `price` must be greater than 0 with at most 2 decimals; `stockQuantity` a whole number of 0 or more; `name` and `category` must not be blank.
+- A bad file is rejected with `400` and nothing is saved. A bad row is skipped and reported with its line number, counting the header as line 1.
+
+### Fulfilment states
+
+```text
+PLACED -> PACKED (optional) -> SHIPPED -> OUT_FOR_DELIVERY -> DELIVERED
+PLACED -> CANCELLED (restores stock)
+```
+
+Each order item has its own state. The order's own status (`PENDING`, `PAID`, `SHIPPED`, `CANCELLED`) still tracks payment: it becomes `CANCELLED` once every item is cancelled, and `SHIPPED` once a paid order has nothing left to dispatch. Cancelling an item lowers the total of an unpaid order. Refunds for paid orders are not implemented.
+
+### Endpoints
+
+All require `ROLE_VENDOR`. The vendor always comes from the JWT; another vendor's product, item or webhook returns `403`.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/vendor/dashboard` | KPI cards. Revenue counts delivered items only |
+| GET / PUT | `/api/v1/vendor/profile` | Business name, support email, logo |
+| GET | `/api/v1/vendor/products`, `/api/v1/vendor/products/{id}` | Own catalogue, including inactive products |
+| PATCH | `/api/v1/vendor/products/{id}/stock` | `{"stock": 5}` |
+| PATCH | `/api/v1/vendor/products/{id}/active` | `{"active": true}` |
+| POST | `/api/v1/vendor/products/bulk-upload` | CSV import, multipart field `file` |
+| GET | `/api/v1/vendor/orders?status=&page=&size=` | Own order items |
+| PATCH | `/api/v1/vendor/orders/items/{itemId}/status` | `{"status": "SHIPPED"}`; `422` for an invalid move |
+| GET / POST | `/api/v1/vendors/webhooks` | `{"targetUrl": "https://...", "events": ["ORDER_PLACED"]}` |
+| PATCH / DELETE | `/api/v1/vendors/webhooks/{id}` | `{"active": false}`, or remove |
+
+Creating, editing and deleting products stays on `/api/v1/products`. Delete is now a soft delete (`isActive = false`).
+
+### Webhooks
+
+Deliveries are JSON POSTs with a 5 second timeout. Failures are logged and not retried. `X-Signature-256` is `sha256=` followed by the hex HMAC-SHA256 of the raw body, keyed with the subscription's secret. URLs pointing at private or loopback addresses are refused; set `app.webhook.allow-private-targets=true` to test with a receiver on your own machine.
+
+### Live alerts
+
+The portal connects to `/ws-notifications` over STOMP, sends its JWT on CONNECT and subscribes to `/user/queue/vendor-orders`. `/topic/orders/{id}` stays public as before; all other subscriptions, and messages sent by clients, are refused.
+
+### Test results
+
+Run on 17 December 2026 against the running backend, MySQL, Kafka, Elasticsearch and MailHog, with scripted API calls and a scripted Chrome session.
+
+- [x] **UC-01** Customer redirected from `/vendor/dashboard`; vendor lands on the sidebar layout; logo survives a refresh
+- [x] **UC-02** Full lifecycle with live alert, vendor email, all customer emails, revenue KPI
+- [x] **UC-03** Each vendor sees and updates only its own item (two-product order placed through the API, rest in the UI)
+- [x] **UC-04** Options disabled for `DELIVERED`; forced change returns `422` and sends no email
+- [x] **UC-05** Cancellation restores stock 8 to 10 in the portal and the catalogue, and emails the customer
+- [x] **UC-06** Create with image, edit, `403` across vendors, soft delete with order history intact
+- [x] **UC-07** 4 succeeded, 1 failed with line number; `.pdf`, `.txt` and missing headers return `400`
+- [x] **UC-08** webhook.site received the signed payload and its `X-Signature-256` was verified
+- [x] **UC-09** With MailHog stopped, the order and status update succeed; failures are logged and dead-lettered
+- [x] **UC-10** Catalogue shows Out of Stock right after the vendor sets the stock to 0 or a customer buys the last unit
+
+Product detail pages have a minimal **Place order** control so customers can create single-product orders. A cart and order history are not part of this phase; use `POST /api/v1/orders` for an order with several products.
