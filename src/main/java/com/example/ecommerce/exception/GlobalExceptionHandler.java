@@ -7,6 +7,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
@@ -158,7 +160,7 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 "Missing required multipart part '"
                         + ex.getRequestPartName()
-                        + "'. Send the image as multipart/form-data "
+                        + "'. Send the file as multipart/form-data "
                         + "under the field name 'file'.",
                 request.getRequestURI()
         );
@@ -175,6 +177,23 @@ public class GlobalExceptionHandler {
                 "Missing required parameter '"
                         + ex.getParameterName()
                         + "'",
+                request.getRequestURI()
+        );
+    }
+
+    /** Malformed JSON or an unknown enum value, such as a misspelt status. */
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, Object> handleUnreadableRequest(
+            Exception ex,
+            HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "The request contains a malformed or unsupported value",
                 request.getRequestURI()
         );
     }

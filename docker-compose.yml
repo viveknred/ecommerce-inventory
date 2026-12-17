@@ -13,5 +13,14 @@ services:
       - elasticsearch-data:/usr/share/elasticsearch/data
     restart: unless-stopped
 
+  # Catches every outgoing email. SMTP on 1025, inbox at http://localhost:8025
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: ecommerce-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    restart: unless-stopped
+
 volumes:
   elasticsearch-data:

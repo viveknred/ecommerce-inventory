@@ -76,6 +76,10 @@ public class Product {
     @Column(name = "review_count", nullable = false)
     private Integer reviewCount;
 
+    /** Soft-delete flag: inactive products are hidden from the public catalogue. */
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = true;
+
     @Version
     @Column(nullable = false)
     private Long version;
@@ -133,6 +137,14 @@ public class Product {
 
     public Integer getReviewCount() {
         return reviewCount;
+    }
+
+    public Boolean getIsActive() {
+        return isActive;
+    }
+
+    public void setIsActive(Boolean isActive) {
+        this.isActive = isActive;
     }
 
     public Long getVersion() {

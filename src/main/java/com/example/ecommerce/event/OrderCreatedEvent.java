@@ -1,6 +1,9 @@
 package com.example.ecommerce.event;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class OrderCreatedEvent {
 
@@ -43,5 +46,16 @@ public class OrderCreatedEvent {
 
     public void setItems(List<OrderCreatedItem> items) {
         this.items = items;
+    }
+
+    /** Line items grouped by owning vendor; items without a vendor are left out. */
+    public Map<Long, List<OrderCreatedItem>> itemsByVendor() {
+        return items.stream()
+                .filter(item -> item.getVendorId() != null)
+                .collect(Collectors.groupingBy(
+                        OrderCreatedItem::getVendorId,
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ));
     }
 }

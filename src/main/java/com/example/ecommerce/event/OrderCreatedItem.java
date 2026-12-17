@@ -1,9 +1,11 @@
 package com.example.ecommerce.event;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public class OrderCreatedItem {
 
+    private Long vendorId;
     private Long productId;
     private String productName;
     private Integer quantity;
@@ -13,11 +15,13 @@ public class OrderCreatedItem {
     }
 
     public OrderCreatedItem(
+            Long vendorId,
             Long productId,
             String productName,
             Integer quantity,
             BigDecimal unitPrice) {
 
+        this.vendorId = vendorId;
         this.productId = productId;
         this.productName = productName;
         this.quantity = quantity;
@@ -54,5 +58,23 @@ public class OrderCreatedItem {
 
     public void setUnitPrice(BigDecimal unitPrice) {
         this.unitPrice = unitPrice;
+    }
+
+    public Long getVendorId() {
+        return vendorId;
+    }
+
+    public void setVendorId(Long vendorId) {
+        this.vendorId = vendorId;
+    }
+
+    public BigDecimal lineTotal() {
+        return unitPrice.multiply(BigDecimal.valueOf(quantity));
+    }
+
+    public static BigDecimal total(List<OrderCreatedItem> items) {
+        return items.stream()
+                .map(OrderCreatedItem::lineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

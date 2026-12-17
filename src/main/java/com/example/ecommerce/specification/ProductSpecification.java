@@ -20,6 +20,12 @@ public class ProductSpecification {
         // Static factory holder, never instantiated.
     }
 
+    /** Hides soft-deleted products. */
+    public static Specification<Product> isActive() {
+        return (root, query, criteriaBuilder) ->
+                criteriaBuilder.isTrue(root.get("isActive"));
+    }
+
     public static Specification<Product> hasCategory(String category) {
         return (root, query, criteriaBuilder) ->
                 criteriaBuilder.like(

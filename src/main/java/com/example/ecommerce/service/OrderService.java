@@ -16,6 +16,7 @@ import com.example.ecommerce.dto.OrderRequest;
 import com.example.ecommerce.entity.Coupon;
 import com.example.ecommerce.entity.Order;
 import com.example.ecommerce.entity.OrderItem;
+import com.example.ecommerce.entity.OrderItemStatus;
 import com.example.ecommerce.entity.OrderStatus;
 import com.example.ecommerce.entity.Product;
 import com.example.ecommerce.entity.User;
@@ -42,6 +43,8 @@ public class OrderService {
     private final CouponService couponService;
     private final AuditService auditService;
     private final OrderCreatedEventPublisher orderCreatedEventPublisher;
+    private final OrderNotificationService orderNotificationService;
+    private final OrderFulfillmentService orderFulfillmentService;
     private final Counter revenueCounter;
 
     public OrderService(
@@ -52,31 +55,58 @@ public class OrderService {
             CouponService couponService,
             AuditService auditService,
             OrderCreatedEventPublisher orderCreatedEventPublisher,
+            OrderNotificationService orderNotificationService,
+            OrderFulfillmentService orderFulfillmentService,
             MeterRegistry meterRegistry) {
 
-        this.orderRepository = orderRepository;
-        this.userRepository = userRepository;
-        this.productRepository = productRepository;
-        this.productService = productService;
-        this.couponService = couponService;
-        this.auditService = auditService;
+        this.orderRepository =
+                orderRepository;
+
+        this.userRepository =
+                userRepository;
+
+        this.productRepository =
+                productRepository;
+
+        this.productService =
+                productService;
+
+        this.couponService =
+                couponService;
+
+        this.auditService =
+                auditService;
+
         this.orderCreatedEventPublisher =
                 orderCreatedEventPublisher;
 
+        this.orderNotificationService =
+                orderNotificationService;
+
+        this.orderFulfillmentService =
+                orderFulfillmentService;
+
         this.revenueCounter =
-                Counter.builder("orders.revenue.total")
-                        .description(
-                                "Total revenue value from successfully completed orders"
-                        )
-                        .register(meterRegistry);
+                Counter.builder(
+                        "orders.revenue.total"
+                )
+                .description(
+                        "Total revenue value from successfully completed orders"
+                )
+                .register(
+                        meterRegistry
+                );
     }
 
     @Transactional
-    public Order create(OrderRequest request) {
+    public Order create(
+            OrderRequest request) {
 
         User user =
                 userRepository
-                        .findById(request.getUserId())
+                        .findById(
+                                request.getUserId()
+                        )
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "User not found"
@@ -96,14 +126,19 @@ public class OrderService {
 
         User user =
                 userRepository
-                        .findByEmail(email)
+                        .findByEmail(
+                                email
+                        )
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "User not found"
                                 )
                         );
 
-        if (!user.getId().equals(request.getUserId())) {
+        if (!user.getId()
+                .equals(
+                        request.getUserId()
+                )) {
 
             throw new IllegalArgumentException(
                     "User ID does not match authenticated user"
@@ -120,10 +155,14 @@ public class OrderService {
             OrderRequest request,
             User user) {
 
-        Order order = new Order();
+        Order order =
+                new Order();
 
         order.setUser(user);
-        order.setStatus(OrderStatus.PENDING);
+
+        order.setStatus(
+                OrderStatus.PENDING
+        );
 
         BigDecimal totalAmount =
                 BigDecimal.ZERO;
@@ -143,7 +182,8 @@ public class OrderService {
             Product product =
                     productRepository
                             .findById(
-                                    itemRequest.getProductId()
+                                    itemRequest
+                                            .getProductId()
                             )
                             .orElseThrow(() ->
                                     new ResourceNotFoundException(
@@ -152,6 +192,14 @@ public class OrderService {
                                                             .getProductId()
                                     )
                             );
+
+            if (!product.getIsActive()) {
+
+                throw new ResourceNotFoundException(
+                        "Product is no longer available: "
+                                + product.getName()
+                );
+            }
 
             if (product.getStock()
                     < itemRequest.getQuantity()) {
@@ -178,21 +226,39 @@ public class OrderService {
             OrderItem orderItem =
                     new OrderItem();
 
-            orderItem.setProduct(product);
+            orderItem.setProduct(
+                    product
+            );
+
+            orderItem.setVendor(
+                    product.getVendor()
+            );
+
             orderItem.setQuantity(
                     itemRequest.getQuantity()
             );
+
             orderItem.setUnitPrice(
                     product.getPrice()
             );
 
-            order.addItem(orderItem);
-            items.add(orderItem);
+            order.addItem(
+                    orderItem
+            );
+
+            items.add(
+                    orderItem
+            );
 
             totalAmount =
-                    totalAmount.add(itemTotal);
+                    totalAmount.add(
+                            itemTotal
+                    );
 
-            productIds.add(product.getId());
+            productIds.add(
+                    product.getId()
+            );
+
             quantities.add(
                     itemRequest.getQuantity()
             );
@@ -238,8 +304,8 @@ public class OrderService {
         }
 
         for (int i = 0;
-             i < productIds.size();
-             i++) {
+                i < productIds.size();
+                i++) {
 
             productService.adjustStock(
                     productIds.get(i),
@@ -251,18 +317,28 @@ public class OrderService {
                 totalAmount
         );
 
-        order.setItems(items);
+        order.setItems(
+                items
+        );
 
         Order savedOrder =
-                orderRepository.save(order);
+                orderRepository.save(
+                        order
+                );
 
         List<OrderCreatedItem> eventItems =
-                savedOrder.getItems()
+                savedOrder
+                        .getItems()
                         .stream()
                         .map(item ->
                                 new OrderCreatedItem(
-                                        item.getProduct().getId(),
-                                        item.getProduct().getName(),
+                                        item.getVendor() != null
+                                                ? item.getVendor().getId()
+                                                : null,
+                                        item.getProduct()
+                                                .getId(),
+                                        item.getProduct()
+                                                .getName(),
                                         item.getQuantity(),
                                         item.getUnitPrice()
                                 )
@@ -276,7 +352,9 @@ public class OrderService {
                         eventItems
                 );
 
-        orderCreatedEventPublisher.publish(event);
+        orderCreatedEventPublisher.publish(
+                event
+        );
 
         Map<String, Object> orderDetails =
                 new HashMap<>();
@@ -329,6 +407,7 @@ public class OrderService {
 
                                 @Override
                                 public void afterCommit() {
+
                                     revenueCounter.increment(
                                             revenue.doubleValue()
                                     );
@@ -348,7 +427,8 @@ public class OrderService {
         return savedOrder;
     }
 
-    public Order getById(Long id) {
+    public Order getById(
+            Long id) {
 
         return orderRepository
                 .findById(id)
@@ -363,7 +443,8 @@ public class OrderService {
             Long id,
             String email) {
 
-        Order order = getById(id);
+        Order order =
+                getById(id);
 
         if (!order.getUser()
                 .getEmail()
@@ -389,7 +470,9 @@ public class OrderService {
         }
 
         return orderRepository
-                .findByUserId(userId);
+                .findByUserId(
+                        userId
+                );
     }
 
     public List<Order> getMyOrders(
@@ -397,7 +480,9 @@ public class OrderService {
 
         User user =
                 userRepository
-                        .findByEmail(email)
+                        .findByEmail(
+                                email
+                        )
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "User not found"
@@ -416,13 +501,9 @@ public class OrderService {
             OrderStatus newStatus) {
 
         Order order =
-                orderRepository
-                        .findById(orderId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Order not found"
-                                )
-                        );
+                orderFulfillmentService.lockOrder(
+                        orderId
+                );
 
         OrderStatus oldStatus =
                 order.getStatus();
@@ -437,6 +518,8 @@ public class OrderService {
         } else if (oldStatus == OrderStatus.PAID
                 && newStatus == OrderStatus.SHIPPED) {
 
+            shipRemainingItems(orderId);
+
             order.setStatus(
                     OrderStatus.SHIPPED
             );
@@ -445,7 +528,7 @@ public class OrderService {
                 || oldStatus == OrderStatus.PAID)
                 && newStatus == OrderStatus.CANCELLED) {
 
-            restoreStock(order);
+            cancelRemainingItems(orderId);
 
             order.setStatus(
                     OrderStatus.CANCELLED
@@ -462,7 +545,15 @@ public class OrderService {
         }
 
         Order updatedOrder =
-                orderRepository.save(order);
+                orderRepository.save(
+                        order
+                );
+
+        orderNotificationService.notifyStatusChange(
+                updatedOrder.getId(),
+                oldStatus,
+                newStatus
+        );
 
         Map<String, Object> details =
                 new HashMap<>();
@@ -491,16 +582,40 @@ public class OrderService {
         return updatedOrder;
     }
 
-    private void restoreStock(
-            Order order) {
+    private void shipRemainingItems(
+            Long orderId) {
 
         for (OrderItem item :
-                order.getItems()) {
+                orderFulfillmentService.lockItems(orderId)) {
 
-            productService.adjustStock(
-                    item.getProduct().getId(),
-                    item.getQuantity()
-            );
+            if (item.getStatus() == OrderItemStatus.PLACED
+                    || item.getStatus() == OrderItemStatus.PACKED) {
+
+                orderFulfillmentService.transition(
+                        item,
+                        OrderItemStatus.SHIPPED
+                );
+            }
+        }
+    }
+
+    /**
+     * Restores stock item by item, skipping what a vendor already cancelled.
+     * Rejected with 422 once any item has left the PLACED state.
+     */
+    private void cancelRemainingItems(
+            Long orderId) {
+
+        for (OrderItem item :
+                orderFulfillmentService.lockItems(orderId)) {
+
+            if (item.getStatus() != OrderItemStatus.CANCELLED) {
+
+                orderFulfillmentService.transition(
+                        item,
+                        OrderItemStatus.CANCELLED
+                );
+            }
         }
     }
 }

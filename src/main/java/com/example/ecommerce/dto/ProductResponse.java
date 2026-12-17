@@ -21,6 +21,7 @@ public class ProductResponse {
     private String imageUrl;
     private Double ratingAverage;
     private Integer reviewCount;
+    private Boolean isActive = true;
 
     public ProductResponse() {
     }
@@ -72,7 +73,7 @@ public class ProductResponse {
      */
     public static ProductResponse from(Product product) {
 
-        return new ProductResponse(
+        ProductResponse response = new ProductResponse(
                 product.getId(),
                 product.getName(),
                 product.getCategory(),
@@ -85,6 +86,8 @@ public class ProductResponse {
                 product.getRatingAverage(),
                 product.getReviewCount()
         );
+        response.isActive = product.getIsActive();
+        return response;
     }
 
     public Long getId() {
@@ -129,5 +132,9 @@ public class ProductResponse {
 
     public Integer getReviewCount() {
         return reviewCount;
+    }
+
+    public Boolean getIsActive() {
+        return isActive;
     }
 }

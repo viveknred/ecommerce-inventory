@@ -13,9 +13,17 @@ public interface ProductRepository
         extends JpaRepository<Product, Long>,
                 JpaSpecificationExecutor<Product> {
 
-    List<Product> findByStockLessThan(Integer stock);
+    List<Product> findByIsActiveTrueAndStockLessThan(Integer stock);
 
     Page<Product> findByVendorId(Long vendorId, Pageable pageable);
+
+    Page<Product> findByVendorIdAndIsActiveTrue(Long vendorId, Pageable pageable);
+
+    List<Product> findByVendorId(Long vendorId);
+
+    long countByVendorIdAndIsActiveTrue(Long vendorId);
+
+    long countByVendorIdAndIsActiveTrueAndStockLessThan(Long vendorId, Integer stock);
 
     boolean existsByVendorId(Long vendorId);
 }

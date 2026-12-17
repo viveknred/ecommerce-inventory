@@ -80,7 +80,7 @@ public class AuthService {
         User savedUser = userRepository.save(user);
         String token = jwtService.generateToken(savedUser);
 
-        return new LoginResponse(token, savedUser.getEmail(), savedUser.getRole());
+        return new LoginResponse(token, savedUser.getEmail(), savedUser.getRole(), savedUser.getId());
     }
 
     public LoginResponse login(LoginRequest request) {
@@ -94,6 +94,6 @@ public class AuthService {
         }
 
         String token = jwtService.generateToken(user);
-        return new LoginResponse(token, user.getEmail(), user.getRole());
+        return new LoginResponse(token, user.getEmail(), user.getRole(), user.getId());
     }
 }

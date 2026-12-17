@@ -92,7 +92,7 @@ public class ScheduledTaskService {
 
         List<Product> lowStockProducts =
                 productRepository
-                        .findByStockLessThan(5);
+                        .findByIsActiveTrueAndStockLessThan(5);
 
         for (Product product : lowStockProducts) {
 

@@ -183,17 +183,91 @@ public class ProductService {
         vendorService.getEntity(vendorId);
 
         return productRepository
-                .findByVendorId(vendorId, pageable)
+                .findByVendorIdAndIsActiveTrue(vendorId, pageable)
                 .map(ProductResponse::from);
+    }
+
+    /** Catalogue of the signed-in vendor, including deactivated products. */
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getOwnProducts(Pageable pageable) {
+
+        return productRepository
+                .findByVendorId(
+                        currentUserService.requireCurrentVendorId(),
+                        pageable
+                )
+                .map(ProductResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getOwnProduct(Long id) {
+
+        Product product =
+                getEntity(id);
+
+        assertCanManage(product);
+
+        return ProductResponse.from(product);
+    }
+
+    @CacheEvict(value = {"products", "product"}, allEntries = true)
+    @Transactional
+    public ProductResponse setStock(
+            Long id,
+            Integer stock) {
+
+        Product product =
+                getEntity(id);
+
+        assertCanManage(product);
+
+        return adjustStock(
+                id,
+                stock - product.getStock()
+        );
+    }
+
+    @CacheEvict(value = {"products", "product"}, allEntries = true)
+    @Transactional
+    public ProductResponse setActive(
+            Long id,
+            boolean active) {
+
+        Product product =
+                getEntity(id);
+
+        assertCanManage(product);
+
+        product.setIsActive(active);
+        productSearchIndexer.index(product);
+
+        auditService.log(
+                "Product",
+                active ? "PRODUCT_ACTIVATED" : "PRODUCT_DEACTIVATED",
+                Map.of(
+                        "productId", product.getId(),
+                        "name", product.getName()
+                )
+        );
+
+        return ProductResponse.from(product);
     }
 
     @Cacheable(value = "product", key = "#p0")
     @Transactional(readOnly = true)
     public ProductResponse getById(Long id) {
 
-        return ProductResponse.from(
-                getEntity(id)
-        );
+        Product product =
+                getEntity(id);
+
+        if (!product.getIsActive()) {
+
+            throw new ResourceNotFoundException(
+                    "Product not found with id: " + id
+            );
+        }
+
+        return ProductResponse.from(product);
     }
 
     @Transactional(readOnly = true)
@@ -449,9 +523,9 @@ public class ProductService {
             );
         }
 
-        productRepository.deleteById(id);
-
-        productSearchIndexer.delete(id);
+        // Soft delete: order_items and reviews keep referencing the row.
+        product.setIsActive(false);
+        productSearchIndexer.index(product);
 
         auditService.log(
                 "Product",
@@ -515,7 +589,7 @@ public class ProductService {
             Pageable pageable) {
 
         Specification<Product> specification =
-                Specification.unrestricted();
+                ProductSpecification.isActive();
 
         if (category != null
                 && !category.isBlank()) {

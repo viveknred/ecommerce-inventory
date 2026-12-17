@@ -4,20 +4,25 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.ecommerce.dto.VendorProfileRequest;
 import com.example.ecommerce.dto.VendorRequest;
 import com.example.ecommerce.dto.VendorResponse;
 import com.example.ecommerce.entity.Role;
 import com.example.ecommerce.entity.User;
 import com.example.ecommerce.entity.Vendor;
 import com.example.ecommerce.exception.ResourceNotFoundException;
+import com.example.ecommerce.repository.ProductRepository;
 import com.example.ecommerce.repository.ReviewRepository;
 import com.example.ecommerce.repository.UserRepository;
 import com.example.ecommerce.repository.VendorRepository;
+import com.example.ecommerce.search.ProductSearchIndexer;
+import com.example.ecommerce.security.CurrentUserService;
 
 /**
  * Phase 4, Module 2: marketplace vendor administration.
@@ -34,17 +39,26 @@ public class VendorService {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final AuditService auditService;
+    private final CurrentUserService currentUserService;
+    private final ProductRepository productRepository;
+    private final ProductSearchIndexer productSearchIndexer;
 
     public VendorService(
             VendorRepository vendorRepository,
             UserRepository userRepository,
             ReviewRepository reviewRepository,
-            AuditService auditService) {
+            AuditService auditService,
+            CurrentUserService currentUserService,
+            ProductRepository productRepository,
+            ProductSearchIndexer productSearchIndexer) {
 
         this.vendorRepository = vendorRepository;
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.auditService = auditService;
+        this.currentUserService = currentUserService;
+        this.productRepository = productRepository;
+        this.productSearchIndexer = productSearchIndexer;
     }
 
     @Transactional
@@ -107,6 +121,57 @@ public class VendorService {
     @Transactional(readOnly = true)
     public VendorResponse getById(Long id) {
         return toResponse(getEntity(id));
+    }
+
+    @Transactional(readOnly = true)
+    public VendorResponse getOwnProfile() {
+
+        return getById(currentUserService.requireCurrentVendorId());
+    }
+
+    /**
+     * Product responses embed the vendor name, so the catalogue cache and the
+     * search index are refreshed along with the profile.
+     */
+    @CacheEvict(value = {"products", "product"}, allEntries = true)
+    @Transactional
+    public VendorResponse updateOwnProfile(VendorProfileRequest request) {
+
+        Vendor vendor =
+                getEntity(currentUserService.requireCurrentVendorId());
+
+        String businessName =
+                request.businessName().trim();
+
+        if (!businessName.equalsIgnoreCase(vendor.getBusinessName())
+                && vendorRepository.existsByBusinessName(businessName)) {
+
+            throw new IllegalArgumentException(
+                    "A vendor with business name '"
+                            + businessName
+                            + "' already exists"
+            );
+        }
+
+        vendor.setBusinessName(businessName);
+        vendor.setSupportEmail(request.supportEmail().trim());
+        vendor.setLogoUrl(normalise(request.logoUrl()));
+
+        productRepository
+                .findByVendorId(vendor.getId())
+                .forEach(productSearchIndexer::index);
+
+        auditService.log(
+                "Vendor",
+                "VENDOR_PROFILE_UPDATED",
+                Map.of(
+                        "vendorId", vendor.getId(),
+                        "businessName", vendor.getBusinessName(),
+                        "supportEmail", vendor.getSupportEmail()
+                )
+        );
+
+        return toResponse(vendor);
     }
 
     /**
