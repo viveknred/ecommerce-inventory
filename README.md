@@ -1,8 +1,8 @@
 # E-Commerce Inventory & Order Fulfillment Engine
 
-A Spring Boot REST API for managing users, products, inventory, orders, coupons, payments, authentication, caching, audit logging, marketplace vendors, verified-purchase reviews, and image uploads.
+A full-stack multi-vendor e-commerce application: an **Angular** client (customer storefront and vendor portal) on top of a **Spring Boot** REST API that handles users, products, inventory, orders, coupons, payments, authentication, caching, audit logging, vendors, reviews, image uploads, emails and webhooks.
 
-This project implements the requirements of four assignment phases, each built on top of the last:
+The project implements four backend and two frontend assignment phases, each built on top of the last:
 
 | Phase | Assignment | Focus |
 |---|---|---|
@@ -10,29 +10,38 @@ This project implements the requirements of four assignment phases, each built o
 | 2 | Security, Coupons, Caching & Audit Logging | JWT authentication, RBAC, coupon engine, Spring Cache, audit trail |
 | 3 | Kafka Event Messaging, Scheduling & Observability | Post-commit events, scheduled jobs, Actuator and Micrometer |
 | 4 | Multi-Vendor Marketplace, Reviews & File Upload | Flyway migrations, vendors, rating engine, multipart upload |
-
-The Angular client in `frontend/` covers two further assignments: [Phase 1](#frontend-assignment---phase-1-angular) (storefront) and [Phase 2](#frontend-assignment---phase-2-vendor-portal) (vendor portal).
+| [Frontend 1](#frontend-assignment---phase-1-angular) | Angular Storefront | Login and registration, route guards, catalogue, filters, reviews |
+| [Frontend 2](#frontend-assignment---phase-2-vendor-portal) | Angular Vendor Portal | Dashboard, catalogue and CSV import, order fulfilment, emails, webhooks, live alerts |
 
 ## Technologies Used
 
-- Java 21
-- Spring Boot 4.1.0
-- Spring Data JPA
-- Hibernate
+**Frontend**
+
+- Angular 22 (standalone components, signals, reactive forms) and TypeScript 6
+- Bootstrap 5
+- RxJS
+- STOMP over WebSocket (`@stomp/stompjs`) for live order alerts
+
+**Backend**
+
+- Java 21 and Spring Boot 4.1.0
+- Spring Data JPA / Hibernate, MySQL 8
 - Flyway (versioned database migrations)
-- Spring Security
-- JWT
-- Spring Cache (in-memory cache)
-- Spring AOP / AspectJ
+- Spring Security with JWT
 - Spring for Apache Kafka
-- Apache Kafka (local broker)
-- Spring Boot Actuator
-- Micrometer
-- Spring Scheduling
-- Spring MVC multipart file upload
-- MySQL 8
-- Gradle
-- Swagger / OpenAPI
+- Spring WebSocket (STOMP)
+- Spring Mail, with MailHog as the local inbox
+- Elasticsearch 9 (product search)
+- Resilience4j (circuit breaker and retry on the payment gateway)
+- Apache Commons CSV (bulk product upload)
+- Spring Cache, Spring AOP, Spring Scheduling
+- Spring Boot Actuator and Micrometer
+- springdoc OpenAPI / Swagger UI (API documentation; the user interface is the Angular app)
+
+**Tooling**
+
+- Gradle, npm and Angular CLI
+- Docker Compose (Elasticsearch and MailHog)
 - Postman
 - Git and GitHub
 
@@ -43,6 +52,8 @@ Before running the application, install:
 - Java 21
 - MySQL 8.0 or later
 - Apache Kafka 4.x (local broker)
+- Node.js (a version supported by Angular 22) and npm
+- Docker Desktop (Elasticsearch and MailHog)
 - Git
 - Postman
 - Spring Tool Suite (STS), IntelliJ IDEA, or another Java IDE
@@ -105,10 +116,12 @@ Do not commit database passwords, JWT secrets, or other local credentials to Git
 | V2 | `V2__add_coupons_payments_and_audit_logs.sql` | `coupons`, `payments`, `audit_logs` |
 | V3 | `V3__seed_product_catalog.sql` | The six catalog products that used to live in `data.sql` |
 | V4 | `V4__add_vendors_and_reviews.sql` | `vendors`, `reviews`, and the `vendor_id` / `image_url` / rating columns on `products` |
+| V5 | `V5__add_product_description_and_assign_legacy_vendor.sql` | Product descriptions, and a default vendor for legacy products |
+| V6 | `V6__vendor_portal.sql` | Product `is_active`, per-item order status, webhook subscriptions |
 
-The version numbers line up with the assignment phases, so V4 contains exactly the Phase 4 schema change and V1 to V3 reconstruct everything the earlier phases had created implicitly.
+The first four version numbers line up with the backend phases, so V4 contains exactly the Phase 4 schema change and V1 to V3 reconstruct everything the earlier phases had created implicitly.
 
-Flyway records what it has applied in a `flyway_schema_history` table it creates itself. On every later startup it compares the checksum of each script against that history, so an already-migrated database is left untouched and an edited script is reported as an error rather than silently ignored. This is why applied migrations must never be modified: to change the schema, add a new `V5__...` script.
+Flyway records what it has applied in a `flyway_schema_history` table it creates itself. On every later startup it compares the checksum of each script against that history, so an already-migrated database is left untouched and an edited script is reported as an error rather than silently ignored. This is why applied migrations must never be modified: to change the schema, add a new `V7__...` script.
 
 `ddl-auto` is set to `none` rather than `validate` on purpose. Hibernate maps `Boolean` to MySQL's `BIT` while the migrations declare `TINYINT(1)`, so `validate` would fail the schema comparison and refuse to start even though the schema is correct.
 
@@ -128,7 +141,7 @@ spring.flyway.baseline-on-migrate=true
 spring.flyway.baseline-version=3
 ```
 
-Flyway then writes a baseline row for V1 to V3 without running them and applies only V4. Set `baseline-on-migrate` back to `false` afterwards.
+Flyway then writes a baseline row for V1 to V3 without running them and applies only V4 and later. Set `baseline-on-migrate` back to `false` afterwards.
 
 One older-schema fix is worth keeping in mind. If a database predates the Phase 1 column rename, `orders` may still carry `created_at` where the assignment requires `order_date`:
 
@@ -141,7 +154,7 @@ CHANGE COLUMN created_at order_date DATETIME NOT NULL;
 
 ## Project Structure
 
-Files added in Phase 4 are marked with a trailing comment.
+Files added in backend Phase 4 and frontend Phase 2 are marked with a trailing comment.
 
 ```text
 src/main/java/com/example/ecommerce/
@@ -150,79 +163,107 @@ src/main/java/com/example/ecommerce/
 │
 ├── config/
 │   ├── AdminSeeder.java
+│   ├── AsyncConfig.java                       # Frontend Phase 2
 │   ├── CacheConfig.java
 │   ├── KafkaConfig.java
 │   ├── KafkaHealthIndicator.java
-│   ├── MediaProperties.java            # Phase 4
+│   ├── MediaProperties.java                   # Phase 4
 │   ├── OpenApiConfig.java
 │   ├── PasswordConfig.java
 │   ├── SchedulingConfig.java
 │   ├── SecurityConfig.java
-│   └── WebConfig.java                  # Phase 4
+│   ├── WebConfig.java                         # Phase 4
+│   └── WebSocketConfig.java                   # Frontend Phase 2
 │
 ├── controller/
 │   ├── AuditLogController.java
 │   ├── AuthController.java
 │   ├── CouponController.java
-│   ├── MediaController.java            # Phase 4
+│   ├── MediaController.java                   # Phase 4
 │   ├── OrderController.java
 │   ├── PaymentController.java
 │   ├── ProductController.java
-│   ├── ReviewController.java           # Phase 4
+│   ├── ReviewController.java                  # Phase 4
+│   ├── SimulatedPaymentGatewayController.java
 │   ├── UserController.java
-│   └── VendorController.java           # Phase 4
+│   ├── VendorController.java                  # Phase 4
+│   ├── VendorPortalController.java            # Frontend Phase 2
+│   └── WebhookController.java                 # Frontend Phase 2
 │
 ├── dto/
+│   ├── ActiveRequest.java                     # Frontend Phase 2
 │   ├── CouponRequest.java
 │   ├── CouponResponse.java
+│   ├── CsvImportReport.java                   # Frontend Phase 2
+│   ├── EmailMessage.java                      # Frontend Phase 2
 │   ├── LoginRequest.java
 │   ├── LoginResponse.java
-│   ├── MediaUploadResponse.java        # Phase 4
+│   ├── MediaUploadResponse.java               # Phase 4
 │   ├── OrderItemRequest.java
+│   ├── OrderItemStatusRequest.java            # Frontend Phase 2
 │   ├── OrderRequest.java
+│   ├── OrderStatusNotification.java           # Frontend Phase 2
+│   ├── PaymentGatewayRequest.java
+│   ├── PaymentGatewayResponse.java
 │   ├── PaymentRequest.java
 │   ├── PaymentResponse.java
 │   ├── ProductRequest.java
 │   ├── ProductResponse.java
-│   ├── ProductReviewsResponse.java     # Phase 4
+│   ├── ProductReviewsResponse.java            # Phase 4
 │   ├── RegisterRequest.java
-│   ├── ReviewRequest.java              # Phase 4
-│   ├── ReviewResponse.java             # Phase 4
+│   ├── ReviewRequest.java                     # Phase 4
+│   ├── ReviewResponse.java                    # Phase 4
+│   ├── StockUpdateRequest.java                # Frontend Phase 2
 │   ├── UserRequest.java
 │   ├── UserResponse.java
-│   ├── VendorRequest.java              # Phase 4
-│   └── VendorResponse.java             # Phase 4
+│   ├── VendorDashboardResponse.java           # Frontend Phase 2
+│   ├── VendorNewOrderNotification.java        # Frontend Phase 2
+│   ├── VendorOrderItemResponse.java           # Frontend Phase 2
+│   ├── VendorProfileRequest.java              # Frontend Phase 2
+│   ├── VendorRequest.java                     # Phase 4
+│   ├── VendorResponse.java                    # Phase 4
+│   ├── WebhookRequest.java                    # Frontend Phase 2
+│   └── WebhookResponse.java                   # Frontend Phase 2
 │
 ├── entity/
 │   ├── AuditLog.java
 │   ├── Coupon.java
 │   ├── Order.java
 │   ├── OrderItem.java
+│   ├── OrderItemStatus.java                   # Frontend Phase 2
 │   ├── OrderStatus.java
 │   ├── Payment.java
 │   ├── PaymentStatus.java
 │   ├── Product.java
-│   ├── Review.java                     # Phase 4
+│   ├── Review.java                            # Phase 4
 │   ├── Role.java
 │   ├── User.java
-│   └── Vendor.java                     # Phase 4
+│   ├── Vendor.java                            # Phase 4
+│   ├── WebhookEventType.java                  # Frontend Phase 2
+│   └── WebhookSubscription.java               # Frontend Phase 2
 │
 ├── event/
+│   ├── EmailKafkaListener.java                # Frontend Phase 2
+│   ├── KafkaJsonPublisher.java                # Frontend Phase 2
 │   ├── OrderCreatedEvent.java
 │   ├── OrderCreatedEventPublisher.java
-│   ├── OrderCreatedKafkaPublisher.java
+│   ├── OrderCreatedItem.java
 │   ├── OrderCreatedKafkaListener.java
-│   └── OrderCreatedItem.java
+│   ├── OrderCreatedKafkaPublisher.java
+│   ├── OrderItemStatusChangedEvent.java       # Frontend Phase 2
+│   ├── OrderItemStatusKafkaListener.java      # Frontend Phase 2
+│   ├── OrderItemStatusKafkaPublisher.java     # Frontend Phase 2
+│   └── StockLowWebhookEvent.java
 │
 ├── exception/
 │   ├── GlobalExceptionHandler.java
 │   ├── InsufficientStockException.java
 │   ├── InvalidCouponException.java
-│   ├── InvalidFileException.java        # Phase 4
+│   ├── InvalidFileException.java              # Phase 4
 │   ├── InvalidStateTransitionException.java
 │   ├── ResourceNotFoundException.java
-│   ├── ReviewNotAllowedException.java   # Phase 4
-│   └── StorageException.java            # Phase 4
+│   ├── ReviewNotAllowedException.java         # Phase 4
+│   └── StorageException.java                  # Phase 4
 │
 ├── repository/
 │   ├── AuditLogRepository.java
@@ -231,45 +272,72 @@ src/main/java/com/example/ecommerce/
 │   ├── OrderRepository.java
 │   ├── PaymentRepository.java
 │   ├── ProductRepository.java
-│   ├── ReviewRepository.java            # Phase 4
+│   ├── ReviewRepository.java                  # Phase 4
 │   ├── UserRepository.java
-│   └── VendorRepository.java            # Phase 4
+│   ├── VendorRepository.java                  # Phase 4
+│   └── WebhookSubscriptionRepository.java     # Frontend Phase 2
+│
+├── search/
+│   ├── ProductDocument.java
+│   ├── ProductSearchBootstrap.java
+│   ├── ProductSearchController.java
+│   ├── ProductSearchIndexer.java
+│   └── ProductSearchService.java
 │
 ├── security/
-│   ├── CurrentUserService.java          # Phase 4
+│   ├── CurrentUserService.java                # Phase 4
 │   ├── CustomUserDetailsService.java
 │   ├── JwtAuthenticationFilter.java
-│   └── JwtService.java
+│   ├── JwtService.java
+│   └── StompSecurityInterceptor.java          # Frontend Phase 2
 │
 ├── service/
 │   ├── AuditService.java
 │   ├── AuthService.java
 │   ├── CouponService.java
-│   ├── MediaStorageService.java         # Phase 4
+│   ├── MediaStorageService.java               # Phase 4
+│   ├── OrderEmailComposer.java                # Frontend Phase 2
+│   ├── OrderFulfillmentService.java           # Frontend Phase 2
+│   ├── OrderNotificationService.java          # Frontend Phase 2
 │   ├── OrderService.java
+│   ├── PaymentGatewayClient.java
 │   ├── PaymentService.java
+│   ├── ProductCsvImportService.java           # Frontend Phase 2
 │   ├── ProductService.java
-│   ├── ReviewService.java               # Phase 4
+│   ├── ReviewService.java                     # Phase 4
 │   ├── ScheduledTaskService.java
 │   ├── UserService.java
-│   └── VendorService.java               # Phase 4
+│   ├── VendorDashboardService.java            # Frontend Phase 2
+│   ├── VendorOrderNotifier.java               # Frontend Phase 2
+│   ├── VendorService.java                     # Phase 4
+│   ├── WebhookDispatcher.java                 # Frontend Phase 2
+│   ├── WebhookService.java                    # Frontend Phase 2
+│   ├── WebhookSigner.java                     # Frontend Phase 2
+│   └── WebhookUrlValidator.java               # Frontend Phase 2
 │
 ├── specification/
 │   └── ProductSpecification.java
 │
 └── util/
-    └── PageableFactory.java             # Phase 4
+    └── PageableFactory.java                   # Phase 4
 ```
 
 ```text
 src/main/resources/
 ├── application-example.properties
 ├── application.properties               # not committed
-└── db/migration/                        # Phase 4
-    ├── V1__baseline_core_schema.sql
-    ├── V2__add_coupons_payments_and_audit_logs.sql
-    ├── V3__seed_product_catalog.sql
-    └── V4__add_vendors_and_reviews.sql
+└── db/migration/                        # V1 to V6, see Migrations
+```
+
+```text
+frontend/src/app/
+├── core/                                # guards, JWT interceptor, models, services
+├── features/
+│   ├── auth/                            # login, register
+│   ├── products/                        # catalogue, product details, reviews
+│   ├── placeholders/                    # pages not built yet
+│   └── vendor/                          # vendor portal: dashboard, profile, products, orders, webhooks
+└── shared/                              # navbar, layouts, dialogs, toasts
 ```
 
 ```text
@@ -300,13 +368,19 @@ BUILD SUCCESSFUL
 gradlew.bat bootRun
 ```
 
-The application starts at:
+The API starts at `http://localhost:8080`. Start the Angular client in a second terminal:
 
-```text
-http://localhost:8080
+```cmd
+cd frontend
+npm ci
+npm start
 ```
 
+Open the application at `http://localhost:4200`. The vendor portal also needs Kafka and MailHog; see [its set-up steps](#set-up).
+
 ## Swagger / OpenAPI
+
+Swagger documents the REST API and lets you call it directly. It is a developer tool, not the application's user interface.
 
 Swagger UI:
 
@@ -346,7 +420,7 @@ Example:
 }
 ```
 
-Registration creates a CUSTOMER account.
+Registration creates a CUSTOMER account by default. Send `"role": "VENDOR"` with a `"businessName"` to create a vendor. ADMIN cannot be registered.
 
 ### Login
 
@@ -369,7 +443,8 @@ The response contains:
 {
   "token": "<JWT>",
   "email": "customer@example.com",
-  "role": "CUSTOMER"
+  "role": "CUSTOMER",
+  "userId": 2
 }
 ```
 
@@ -386,7 +461,7 @@ Passwords are not stored in this README. Use the passwords configured when these
 
 ### Role Permissions
 
-Phase 4 introduces a third role, VENDOR. There is no self-service route into it: an administrator creates a vendor and names an existing account as its owner, which promotes that account and binds it to exactly one vendor.
+Phase 4 introduces a third role, VENDOR. A vendor can register directly with a business name, or an administrator can create a vendor and name an existing account as its owner. Either way the account is bound to exactly one vendor.
 
 #### CUSTOMER
 
@@ -404,6 +479,7 @@ Phase 4 introduces a third role, VENDOR. There is no self-service route into it:
 - Create products under its own vendor id
 - Update and delete only its own products
 - Upload images
+- Use the vendor portal: store profile, stock, CSV import, own order items, webhooks
 
 #### ADMIN
 
@@ -1391,7 +1467,7 @@ Do not commit:
 - `uploads/` - locally uploaded media is user data, not source
 - `postman/sample-files/oversized-image.png` - the 2 MB+ upload fixture is generated by `generate-samples.py`
 
-Two entries deserve a note. `src/main/resources/application.properties` holds a real database password and JWT secret and is gitignored; `application-example.properties` is the committed template. And a migration that has already been applied anywhere is never edited, because Flyway checksums it - a correction ships as a new `V5__...` file.
+Two entries deserve a note. `src/main/resources/application.properties` holds a real database password and JWT secret and is gitignored; `application-example.properties` is the committed template. And a migration that has already been applied anywhere is never edited, because Flyway checksums it - a correction ships as a new `V7__...` file.
 
 ## Running the Project from GitHub
 
@@ -1425,13 +1501,25 @@ Run:
 gradlew.bat bootRun
 ```
 
-Application:
+API:
 
 ```text
 http://localhost:8080
 ```
 
-Swagger:
+Angular client (second terminal):
+
+```cmd
+cd frontend
+npm ci
+npm start
+```
+
+```text
+http://localhost:4200
+```
+
+Swagger (API documentation):
 
 ```text
 http://localhost:8080/swagger-ui/index.html
