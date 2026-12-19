@@ -1729,19 +1729,5 @@ Deliveries are JSON POSTs with a 5 second timeout. Failures are logged and not r
 
 The portal connects to `/ws-notifications` over STOMP, sends its JWT on CONNECT and subscribes to `/user/queue/vendor-orders`. `/topic/orders/{id}` stays public as before; all other subscriptions, and messages sent by clients, are refused.
 
-### Test results
-
-Run on 17 December 2026 against the running backend, MySQL, Kafka, Elasticsearch and MailHog, with scripted API calls and a scripted Chrome session.
-
-- [x] **UC-01** Customer redirected from `/vendor/dashboard`; vendor lands on the sidebar layout; logo survives a refresh
-- [x] **UC-02** Full lifecycle with live alert, vendor email, all customer emails, revenue KPI
-- [x] **UC-03** Each vendor sees and updates only its own item (two-product order placed through the API, rest in the UI)
-- [x] **UC-04** Options disabled for `DELIVERED`; forced change returns `422` and sends no email
-- [x] **UC-05** Cancellation restores stock 8 to 10 in the portal and the catalogue, and emails the customer
-- [x] **UC-06** Create with image, edit, `403` across vendors, soft delete with order history intact
-- [x] **UC-07** 4 succeeded, 1 failed with line number; `.pdf`, `.txt` and missing headers return `400`
-- [x] **UC-08** webhook.site received the signed payload and its `X-Signature-256` was verified
-- [x] **UC-09** With MailHog stopped, the order and status update succeed; failures are logged and dead-lettered
-- [x] **UC-10** Catalogue shows Out of Stock right after the vendor sets the stock to 0 or a customer buys the last unit
 
 Product detail pages have a minimal **Place order** control so customers can create single-product orders. A cart and order history are not part of this phase; use `POST /api/v1/orders` for an order with several products.
